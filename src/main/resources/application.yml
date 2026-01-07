@@ -1,0 +1,57 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: API-GATEWAY
+
+  config:
+    import: "optional:configserver:http://${CONFIG_SERVER_URL:localhost}:9296"
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: ORDER-SERVICE
+              uri: lb://ORDERSERVICE
+              predicates:
+                - Path=/order/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: ORDERSERVICE
+                    fallbackUri: forward:/orderServiceFallBack
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 1
+
+            - id: PRODUCT-SERVICE
+              uri: lb://PRODUCTSERVICE
+              predicates:
+                - Path=/product/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: PRODUCTSERVICE
+                    fallbackUri: forward:/productServiceFallBack
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 1
+
+            - id: PAYMENT-SERVICE
+              uri: lb://PAYMENTSERVICE
+              predicates:
+                - Path=/payment/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: PAYMENTSERVICE
+                    fallbackUri: forward:/paymentServiceFallBack
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 1
