@@ -1,57 +1,80 @@
 server:
-  port: 9090
+  port: 9090   # API Gateway runs on port 9090
 
 spring:
   application:
-    name: API-GATEWAY
+    name: API-GATEWAY   # Service name registered with Eureka / Discovery Server
 
   config:
+    # Import configuration from Config Server (optional → app still starts if config server is down)
     import: "optional:configserver:http://${CONFIG_SERVER_URL:localhost}:9296"
 
   cloud:
     gateway:
-      server:
-        webflux:
-          routes:
-            - id: ORDER-SERVICE
-              uri: lb://ORDERSERVICE
-              predicates:
-                - Path=/order/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: ORDERSERVICE
-                    fallbackUri: forward:/orderServiceFallBack
-                - name: RequestRateLimiter
-                  args:
-                    key-resolver: "#{@userKeyResolver}"
-                    redis-rate-limiter.replenishRate: 1
-                    redis-rate-limiter.burstCapacity: 1
+      routes:
 
-            - id: PRODUCT-SERVICE
-              uri: lb://PRODUCTSERVICE
-              predicates:
-                - Path=/product/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: PRODUCTSERVICE
-                    fallbackUri: forward:/productServiceFallBack
-                - name: RequestRateLimiter
-                  args:
-                    redis-rate-limiter.replenishRate: 1
-                    redis-rate-limiter.burstCapacity: 1
+        # =========================
+        # ORDER SERVICE ROUTE
+        # =========================
+        - id: ORDER-SERVICE
+          uri: lb://ORDERSERVICE   # Load-balanced URI via Eureka
+          predicates:
+            - Path=/order/**       # Routes all /order/** requests
+          filters:               # No filters enabled for now
+             - AuthenticationFilter
+             - name: CircuitBreaker
+               args:
+                 name: ORDERSERVICE
+                 fallbackUri: forward:/orderServiceFallBack
+             - name: RequestRateLimiter
+               args:
+                 key-resolver: "#{@userKeyResolver}"
+                 redis-rate-limiter.replenishRate: 1
+                 redis-rate-limiter.burstCapacity: 1
 
-            - id: PAYMENT-SERVICE
-              uri: lb://PAYMENTSERVICE
-              predicates:
-                - Path=/payment/**
-              filters:
-                - name: CircuitBreaker
-                  args:
-                    name: PAYMENTSERVICE
-                    fallbackUri: forward:/paymentServiceFallBack
-                - name: RequestRateLimiter
-                  args:
-                    redis-rate-limiter.replenishRate: 1
-                    redis-rate-limiter.burstCapacity: 1
+        # =========================
+        # PRODUCT SERVICE ROUTE
+        # =========================
+        - id: PRODUCT-SERVICE
+          uri: lb://PRODUCTSERVICE
+          predicates:
+            - Path=/product/**
+          filters:
+             - AuthenticationFilter   # Custom JWT / Auth filter
+             - name: CircuitBreaker  # Enables fault tolerance
+               args:
+                 name: PRODUCTSERVICE
+                 fallbackUri: forward:/productServiceFallBack
+             - name: RequestRateLimiter
+               args:
+                 key-resolver: "#{@userKeyResolver}"
+                 redis-rate-limiter.replenishRate: 1
+                 redis-rate-limiter.burstCapacity: 1
+
+        # =========================
+        # PAYMENT SERVICE ROUTE
+        # =========================
+        - id: PAYMENT-SERVICE
+          uri: lb://PAYMENTSERVICE
+          predicates:
+            - Path=/payment/**
+          filters:
+             - AuthenticationFilter
+             - name: CircuitBreaker
+               args:
+                 name: PAYMENTSERVICE
+                 fallbackUri: forward:/paymentServiceFallBack
+             - name: RequestRateLimiter
+               args:
+                 key-resolver: "#{@userKeyResolver}"
+                 redis-rate-limiter.replenishRate: 1
+                 redis-rate-limiter.burstCapacity: 1
+
+        # =========================
+        # IDENTITY / AUTH SERVICE
+        # =========================
+        - id: JWTTOKEN-SERVICE
+          uri: lb://JWTTOKENSERVICE
+          predicates:
+            - Path=/auth/**   # Public endpoints (login, register, token)
+          # AuthenticationFilter is intentionally NOT applied here
