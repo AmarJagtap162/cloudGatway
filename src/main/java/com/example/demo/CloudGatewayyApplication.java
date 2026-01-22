@@ -4,6 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
+import org.springframework.context.annotation.Bean;
 
 import reactor.core.publisher.Mono;
 
@@ -15,7 +16,8 @@ public class CloudGatewayyApplication {
 		SpringApplication.run(CloudGatewayyApplication.class, args);
 	}
 
-	KeyResolver userKeySolver() {
+	@Bean
+	KeyResolver userKeyResolver() {
 		return exchange -> Mono.just("userKey");
 	}
 }
